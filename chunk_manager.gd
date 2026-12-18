@@ -12,6 +12,8 @@ var number_of_chunks: Vector3
 var loading_threads: Array[Thread] = [Thread.new(),Thread.new(),Thread.new(),Thread.new()]
 const chunk_class = preload("res://chunk.tscn")
 
+var stop_requested: bool = false
+
 func _ready() -> void: #inicia as threads
 	
 	noise_generator.noise_type = FastNoiseLite.TYPE_SIMPLEX
@@ -39,6 +41,7 @@ func generate_chunks(pos: Vector3) -> void: #agora editando
 	for x in range(chunks.x):
 		for z in range(chunks.z):
 			for y in range(chunks.y * 2):
+				if stop_requested: return
 				var new_chunk = chunk_class.instantiate()
 				new_chunk.position = Vector3(x, y, z)* chunk_size + pos #como esse +pos aqui está ajudando?
 				#call_deferred("add_child", new_chunk) #esse call deferred eu sabia o que faz
@@ -51,5 +54,6 @@ func generate_chunks(pos: Vector3) -> void: #agora editando
 				# A árvore de cenas não é thread-safe, então add_child direto de dentro de uma thread é arriscado. 
 				add_child.call_deferred(new_chunk) #agenda a entrada do chunk na árvore, na thread principal.
 func _exit_tree() -> void: #quando que acontece o exit tree nesse njode??
+	stop_requested = true
 	for thread in loading_threads:
 		thread.wait_to_finish()

@@ -9,8 +9,9 @@ class_name Chunk extends StaticBody3D
 @onready var collision_shape: CollisionShape3D = $CollisionShape3D
 @onready var mesh_instance: MeshInstance3D = $MeshInstance
 
-var voxels: Dictionary[Vector3,Color] = {}
-
+var chunk_size : int = 0
+var voxels: PackedByteArray = PackedByteArray()
+var voxel_palette: Array[Color] = []
 #array onde os outros arrays vão ser armazenados,conectados para fazer o bloco no commit
 var surface_array : Array = []
 var vertices = PackedVector3Array()
@@ -51,16 +52,36 @@ var face_normals: Dictionary[Face,Vector3] = {
 func _ready() -> void:
 	surface_array.resize(Mesh.ARRAY_MAX)
 	mesh_instance.mesh = ArrayMesh.new()
-	if voxels.is_empty():return #Um chunk sem voxels não tem vértices.
+	if vertices.is_empty(): return
 	# Mandar arrays vazios para add_surface_from_arrays e criar colisão de um mesh vazio gera erros no console.
 	# Isso acontece com frequência, porque os chunks lá em cima, acima do terreno, ficam vazios.
 	commit_mesh()
 
+func get_voxel_index(x: int, y: int, z: int) -> int:
+	return x + y * chunk_size + z * chunk_size * chunk_size
 
+func get_voxel(x:int, y:int, z:int) ->int :
+	if x < 0 or x >= chunk_size:
+		return 0
+	if y < 0 or y >= chunk_size:
+		return 0
+	if z <0 or z >= chunk_size:
+		return 0
+	return voxels[get_voxel_index(x,y,z)]
 #preenche voxels.
-func generate_data(chunk_size: int, max_height: int, noise: Noise, color_array: Array[Color]) -> void:
-	for x in range(chunk_size):
-		for z in range(chunk_size):
+func generate_data(size: int, max_height: int, noise: Noise, color_array: Array[Color]) -> void:
+	chunk_size = size
+	if color_array.is_empty():
+		push_error("Cores não configuradas")
+		return
+	if color_array.size() > 255:
+		push_error("Limite de 255 cores ultrapassado")
+		return
+	voxel_palette = color_array.duplicate()
+	voxels.resize(chunk_size**3)
+	voxels.fill(0)
+	for x in range(size):
+		for z in range(size):
 			var global_pos = Vector2(x + position.x, z + position.z) #converte a posição local do voxel (0 a 31) em posição do mundo, somando a posição do chunk. Assim o ruído é contínuo entre chunks. Sem isso cada chunk repetiria o mesmo relevo.
 			var rand = ((noise.get_noise_2d(global_pos.x,global_pos.y) + #A conta do rand soma 3 camadas de ruído (oitavas), 
 			 0.5 * noise.get_noise_2d(global_pos.x*2, global_pos.y*2) +#cada uma com o dobro da frequência e metade da força, e normaliza para 0 a 1.
@@ -73,37 +94,47 @@ func generate_data(chunk_size: int, max_height: int, noise: Noise, color_array: 
 			if height < position.y: continue #pula a coluna se o terreno nem chega a esse chunk. não entendi a explicação
 			
 			var local_height = height - position.y
-			for y in range(min(local_height, chunk_size)):
-				voxels[Vector3(x, y, z)] = color_array[y % color_array.size()]
+			var block_count = clampi(int(ceil(local_height)), 0, chunk_size)
+			
+			for y in range(block_count):
+				var world_y = int(position.y) + y
+				var block_id = world_y % color_array.size() + 1 
+				
+				voxels[get_voxel_index(x,y,z)] = block_id
 			
 #lê voxels e preenche os arrays vertices, normals e colors.
 func generate_mesh() -> void:
-	if voxels.is_empty(): return  #como o voxels ficaria vazio? onde está sendo adicionado coisas nele?
-	# como é o fluxo nele nesse programa?
+	if voxels.is_empty(): return  #precisa desse check?
+	vertices.clear()
+	normals.clear()
+	colors.clear()
 	
-	for voxel_pos in voxels:
-		var color = voxels[voxel_pos]
-		if not has_neighbour(voxels,Face.FRONT,voxel_pos):
-			add_face(Face.FRONT, voxel_pos,color)
-		if not has_neighbour(voxels,Face.BACK,voxel_pos):
-			add_face(Face.BACK, voxel_pos,color)
-		if not has_neighbour(voxels,Face.LEFT,voxel_pos):
-			add_face(Face.LEFT, voxel_pos,color)
-		if not has_neighbour(voxels,Face.RIGHT,voxel_pos):
-			add_face(Face.RIGHT, voxel_pos,color)
-		if not has_neighbour(voxels,Face.TOP,voxel_pos):
-			add_face(Face.TOP, voxel_pos,color)
-		if not has_neighbour(voxels,Face.BOTTOM,voxel_pos):
-			add_face(Face.BOTTOM, voxel_pos,color)
+	for x in range(chunk_size):
+		for y in range(chunk_size):
+			for z in range(chunk_size):
+				var block_id = get_voxel(x,y,z)
+				if block_id == 0 : continue
+				var voxel_pos = Vector3(x,y,z)
+				var color = voxel_palette[block_id - 1]
+				
+				if not has_neighbour(Face.FRONT,voxel_pos):
+					add_face(Face.FRONT, voxel_pos,color)
+				if not has_neighbour(Face.BACK,voxel_pos):
+					add_face(Face.BACK, voxel_pos,color)
+				if not has_neighbour(Face.LEFT,voxel_pos):
+					add_face(Face.LEFT, voxel_pos,color)
+				if not has_neighbour(Face.RIGHT,voxel_pos):
+					add_face(Face.RIGHT, voxel_pos,color)
+				if not has_neighbour(Face.TOP,voxel_pos):
+					add_face(Face.TOP, voxel_pos,color)
+				if not has_neighbour(Face.BOTTOM,voxel_pos):
+					add_face(Face.BOTTOM, voxel_pos,color)
 	#commit_mesh(), ficava aqui antes do thread, mas agora vai para o ready
 
-func has_neighbour(data: Dictionary[Vector3, Color], face: Face, position: Vector3) -> bool:
-	 #aqui ela ensinou um data com vetor 3 e cor. ela deu a entender que cor 
-	#é um placeholder e talvez de para ser outra coisa, gostaria de entender. 
-	#por isso o data do world.gd mudou de array para dictionary.
+func has_neighbour(face: Face, position: Vector3) -> bool:
+	
 	var neighbour_position = position + face_normals[face]
-	if data.has(neighbour_position): return true
-	return false
+	return get_voxel(int(neighbour_position.x),(neighbour_position.y),(neighbour_position.z)) != 0
 	
 func add_face(face: Face, position_face: Vector3, color: Color) -> void:
 	var indices = face_indices[face]
