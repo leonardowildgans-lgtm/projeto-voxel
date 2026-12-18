@@ -4,3 +4,4 @@
 
 [node name="ChunkManager" type="Node" unique_id=2088985450]
 script = ExtResource("1_r8w0l")
+dimensions = Vector3(256, 64, 256)
