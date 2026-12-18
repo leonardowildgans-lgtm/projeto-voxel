@@ -1,0 +1,14 @@
+[gd_scene format=3 uid="uid://cylteunm7qsjm"]
+
+[ext_resource type="Script" uid="uid://bxcypj8ggk125" path="res://Chunk.gd" id="1_xisvf"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_kdh3y"]
+vertex_color_use_as_albedo = true
+
+[node name="Chunk" type="StaticBody3D" unique_id=1450068315]
+script = ExtResource("1_xisvf")
+mat = SubResource("StandardMaterial3D_kdh3y")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=340075831]
+
+[node name="MeshInstance" type="MeshInstance3D" parent="." unique_id=2144417460]

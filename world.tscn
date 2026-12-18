@@ -1,0 +1,17 @@
+[gd_scene format=3 uid="uid://bpbnkgpcs8j0d"]
+
+[ext_resource type="Script" uid="uid://cl08xk3rnxj76" path="res://world.gd" id="1_fj7yv"]
+[ext_resource type="PackedScene" uid="uid://c1466du2aenk0" path="res://Player.tscn" id="2_tlwt5"]
+[ext_resource type="PackedScene" uid="uid://1vyc1e4jwixp" path="res://chunk_manager.tscn" id="3_tlwt5"]
+
+[node name="World" type="Node3D" unique_id=299612914]
+script = ExtResource("1_fj7yv")
+
+[node name="CharacterBody3D" parent="." unique_id=928734760 instance=ExtResource("2_tlwt5")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.566459, 15.603813, 7.2927113)
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=863305748]
+transform = Transform3D(0.9766723, 0.12982875, -0.17104314, 0, 0.79653007, 0.60459894, 0.21473533, -0.59049505, 0.77794886, 0, 5.491914, 0)
+
+[node name="ChunkManager" parent="." unique_id=2088985450 instance=ExtResource("3_tlwt5")]
+colors = Array[Color]([Color(0.6504595, 0.46576095, 0.61237335, 1), Color(0.49714315, 0.76531315, 0.6243827, 1), Color(0.2627451, 0.68235296, 0.56078434, 1), Color(0.93333334, 0.7529412, 0.7882353, 1), Color(0.9340593, 0.6987863, 0.30782646, 1), Color(0.55059266, 0.76607186, 0.99230283, 1)])

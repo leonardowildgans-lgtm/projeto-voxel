@@ -1,0 +1,31 @@
+[gd_scene format=3 uid="uid://ctr24t8trvqhk"]
+
+[ext_resource type="Texture2D" uid="uid://d0k28j2h8u3w2" path="res://icon.svg" id="1_ggdy2"]
+[ext_resource type="Script" uid="uid://d1nr0fvymd6gw" path="res://character_body_3d.gd" id="1_kx6ad"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_qf7sd"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_qf7sd"]
+
+[node name="Node3D" type="Node3D" unique_id=836125501]
+
+[node name="CharacterBody3D" type="CharacterBody3D" parent="." unique_id=428095464]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8262022, 0)
+script = ExtResource("1_kx6ad")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CharacterBody3D" unique_id=240888560]
+shape = SubResource("CapsuleShape3D_qf7sd")
+
+[node name="Camera3D" type="Camera3D" parent="CharacterBody3D" unique_id=1459029217]
+transform = Transform3D(1, 0, 0, 0, 0.55714047, 0.8304183, 0, -0.8304183, 0.55714047, 0, 0, 0)
+
+[node name="StaticBody3D" type="StaticBody3D" parent="." unique_id=1119289143]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D" unique_id=1516660681]
+transform = Transform3D(1, 0, 0, 0, -0.051691774, -0.99866307, 0, 0.99866307, -0.051691774, 0.03446436, 0, 0)
+shape = SubResource("BoxShape3D_qf7sd")
+
+[node name="Sprite3D" type="Sprite3D" parent="StaticBody3D/CollisionShape3D" unique_id=897172246]
+texture = ExtResource("1_ggdy2")
+
+[node name="CSGBox3D" type="CSGBox3D" parent="." unique_id=1775507750]
