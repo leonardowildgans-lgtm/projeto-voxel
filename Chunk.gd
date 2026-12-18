@@ -58,6 +58,9 @@ var face_colors: Dictionary[Face,Color] = {
 func _ready() -> void:
 	surface_array.resize(Mesh.ARRAY_MAX)
 	mesh_instance.mesh = ArrayMesh.new()
+	if voxels.is_empty():return #por que precisa dessa linha?
+	#quando fica vazio e o que aconteceria se rodasse vazio?
+	commit_mesh()
 
 func generate_data(chunk_size: int, max_height: int, noise: Noise, color_array: Array[Color]) -> void:
 	for x in range(chunk_size):
@@ -95,7 +98,7 @@ func generate_mesh() -> void:
 			add_face(Face.TOP, position,color)
 		if not has_neighbour(voxels,Face.BOTTOM,position):
 			add_face(Face.BOTTOM, position,color)
-	commit_mesh()
+	#commit_mesh(), ficava aqui antes do thread, mas agora vai para o ready
 
 func has_neighbour(data: Dictionary[Vector3, Color], face: Face, position: Vector3) -> bool:
 	 #aqui ela ensinou um data com vetor 3 e cor. ela deu a entender que cor 

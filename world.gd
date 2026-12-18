@@ -1,6 +1,7 @@
 extends Node3D
 
-
+#tudo até agora seguiu o tutorial. 
+#o próximo vídeo vai ensinar "greedy meshing"
 var count_cubes:int = 0
 
 func _ready() -> void:
