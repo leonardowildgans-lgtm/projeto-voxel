@@ -3,8 +3,8 @@ extends CharacterBody3D
 @export var sensibilidade_mouse_cam = 0.008
 @onready var camera_3d: Camera3D = $Camera3D
 var flying : bool = false
-const SPEED = 5.0
-const JUMP_VELOCITY = 4.5
+const SPEED = 6.0
+const JUMP_VELOCITY = 7.5
 
 func _ready() -> void:
 	
@@ -22,9 +22,9 @@ func _physics_process(delta: float) -> void:
 		if flying:
 			velocity = Vector3.ZERO
 			if Input.is_action_pressed("ui_accept"):
-				velocity.y = SPEED
+				velocity.y = 3*SPEED
 			elif Input.is_action_pressed("fly_descer"):
-				velocity.y = -SPEED
+				velocity.y = -3*SPEED
 		else:
 			velocity += get_gravity() * delta
 

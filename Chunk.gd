@@ -9,7 +9,10 @@ class_name Chunk extends StaticBody3D
 @onready var collision_shape: CollisionShape3D = $CollisionShape3D
 @onready var mesh_instance: MeshInstance3D = $MeshInstance
 
-var chunk_size : int = 0
+var chunk_size : int = 0 #área 2D em X e Z
+var chunk_height: int = 0 #Altura em Y
+var max_filled_y: int = 0
+
 var voxels: PackedByteArray = PackedByteArray()
 var voxel_palette: Array[Color] = []
 #array onde os outros arrays vão ser armazenados,conectados para fazer o bloco no commit
@@ -58,19 +61,20 @@ func _ready() -> void:
 	commit_mesh()
 
 func get_voxel_index(x: int, y: int, z: int) -> int:
-	return x + y * chunk_size + z * chunk_size * chunk_size
+	return x + z * chunk_size + y * chunk_size * chunk_size
 
 func get_voxel(x:int, y:int, z:int) ->int :
 	if x < 0 or x >= chunk_size:
 		return 0
-	if y < 0 or y >= chunk_size:
+	if y < 0 or y >= chunk_height:
 		return 0
 	if z <0 or z >= chunk_size:
 		return 0
 	return voxels[get_voxel_index(x,y,z)]
 #preenche voxels.
-func generate_data(size: int, max_height: int, noise: Noise, color_array: Array[Color]) -> void:
+func generate_data(size: int, height: int, noise: Noise, color_array: Array[Color]) -> void:
 	chunk_size = size
+	chunk_height = height
 	if color_array.is_empty():
 		push_error("Cores não configuradas")
 		return
@@ -78,39 +82,34 @@ func generate_data(size: int, max_height: int, noise: Noise, color_array: Array[
 		push_error("Limite de 255 cores ultrapassado")
 		return
 	voxel_palette = color_array.duplicate()
-	voxels.resize(chunk_size**3)
+	voxels.resize(chunk_size*chunk_size*chunk_height)
 	voxels.fill(0)
 	for x in range(size):
 		for z in range(size):
 			var global_pos = Vector2(x + position.x, z + position.z) #converte a posição local do voxel (0 a 31) em posição do mundo, somando a posição do chunk. Assim o ruído é contínuo entre chunks. Sem isso cada chunk repetiria o mesmo relevo.
-			var rand = ((noise.get_noise_2d(global_pos.x,global_pos.y) + #A conta do rand soma 3 camadas de ruído (oitavas), 
+			var rand = ((noise.get_noise_2d(global_pos.x,global_pos.y) + #A conta do rand soma 3 camadas de ruído (oitavas), O que isso quer dizer mesmo?
 			 0.5 * noise.get_noise_2d(global_pos.x*2, global_pos.y*2) +#cada uma com o dobro da frequência e metade da força, e normaliza para 0 a 1.
 			 0.25*noise.get_noise_2d(global_pos.x*4,global_pos.y*4))/1.75 + 1)/2
 			 #detalhe, o global_pos.y é o z, o .y é a segunda posição do parenteses e não coordenada do chunk
 			
 			var rand_p = pow(rand, 2.1) #achata os vales e afina os picos.
-			var height = max_height * rand_p
 			
-			if height < position.y: continue #pula a coluna se o terreno nem chega a esse chunk. não entendi a explicação
+			var column_height = clampi(int(chunk_height * rand_p),0,chunk_height) #provavelmente tem um erro perto dessa linha, os chuncks estão bem estranhos, dá para ver eles claramente completamente quadrados com seam entre eles
 			
-			var local_height = height - position.y
-			var block_count = clampi(int(ceil(local_height)), 0, chunk_size)
+			max_filled_y = max(max_filled_y, column_height)
 			
-			for y in range(block_count):
-				var world_y = int(position.y) + y
-				var block_id = world_y % color_array.size() + 1 
+			for y in range(column_height):
 				
-				voxels[get_voxel_index(x,y,z)] = block_id
+				voxels[get_voxel_index(x,y,z)] = y % color_array.size() + 1 
 			
 #lê voxels e preenche os arrays vertices, normals e colors.
 func generate_mesh() -> void:
-	if voxels.is_empty(): return  #precisa desse check?
 	vertices.clear()
 	normals.clear()
 	colors.clear()
 	
-	for x in range(chunk_size):
-		for y in range(chunk_size):
+	for y in range(max_filled_y):
+		for x in range(chunk_size):
 			for z in range(chunk_size):
 				var block_id = get_voxel(x,y,z)
 				if block_id == 0 : continue
@@ -134,7 +133,7 @@ func generate_mesh() -> void:
 func has_neighbour(face: Face, position: Vector3) -> bool:
 	
 	var neighbour_position = position + face_normals[face]
-	return get_voxel(int(neighbour_position.x),(neighbour_position.y),(neighbour_position.z)) != 0
+	return get_voxel(int(neighbour_position.x),int(neighbour_position.y),int(neighbour_position.z)) != 0
 	
 func add_face(face: Face, position_face: Vector3, color: Color) -> void:
 	var indices = face_indices[face]
