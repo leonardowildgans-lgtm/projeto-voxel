@@ -1,10 +1,18 @@
 class_name ChunkManager extends Node
 
+signal world_ready
 
 @export var colors: Array[Color] = []
 @export var dimensions: Vector3 = Vector3(128,64,128)
 @export var chunk_size: int = 32
 @export var noise_seed: int = 0
+@export var applied_voxel_size: float = 0.2
+
+var mutex := Mutex.new()
+var total_chunks: int = 0
+var done_chunks: int = 0
+var total_vertices: int = 0
+var start_usec: int = 0
 
 var noise_generator = FastNoiseLite.new()
 var number_of_chunks: Vector3
@@ -25,7 +33,8 @@ func _ready() -> void: #inicia as threads
 	number_of_chunks = dimensions / chunk_size #dimensions tem que ser divisivel 
 	#por chunk size. mas tem como fazer dar certo de alguma forma, 
 	#não ser divisivel
-	
+	total_chunks = int(number_of_chunks.x * number_of_chunks.z)
+	start_usec = Time.get_ticks_usec()
 	#Na thread, generate_chunks instancia o chunk e define a posição. como essa posição está sendo feita? esses vector 3 estão confusos
 	loading_threads[0].start(generate_chunks.bind(Vector3(0,0,0)))
 	loading_threads[1].start(generate_chunks.bind(Vector3(dimensions.x/2,0,0)))
@@ -33,7 +42,10 @@ func _ready() -> void: #inicia as threads
 	loading_threads[3].start(generate_chunks.bind(Vector3(dimensions.x/2,0,dimensions.z/2))) 
 	#nesses bind /\, eu não entendi a lógica dessas coordenadas
 	
-func generate_chunks(pos: Vector3) -> void: #agora editando
+func get_spawn_point(wx:float,wz:float) -> Vector3:
+	var h = Chunk.terrain_height(noise_generator, wx, wz, int(dimensions.y))
+	return Vector3(wx, h, wz) * applied_voxel_size  + Vector3(0, 100, 0)
+func generate_chunks(quadrant_origin: Vector3) -> void: #agora editando
 	#para fazer carregar os chunks
 	var chunks: Vector3 = number_of_chunks/2 #dividindo o world em 4
 	#cada pedaço carrega separado? é isso que é 4 threads?
@@ -43,16 +55,27 @@ func generate_chunks(pos: Vector3) -> void: #agora editando
 		for z in range(chunks.z):
 				if stop_requested: return
 				var new_chunk = chunk_class.instantiate()
-				new_chunk.position = Vector3(x, 0, z)* chunk_size + pos #como esse +pos aqui está ajudando?
-				#call_deferred("add_child", new_chunk) #esse call deferred eu sabia o que faz
-				# mas não estou lembrando direito. tem a ver com esperar as threads carregarem?
+				new_chunk.voxel_size = applied_voxel_size
+				new_chunk.voxel_origin = Vector3i(x, 0, z) * chunk_size + Vector3i(quadrant_origin)
+				new_chunk.position = Vector3(new_chunk.voxel_origin) * applied_voxel_size
+				
 				#precisa do _ready do chunk.gd rodando antes do new_chunk.generate_mesh, antes do commit.
-				#o que o commit significa? não a palavra em ingles, mas no contexto desse código?
-				new_chunk.generate_data(chunk_size, dimensions.y, noise_generator, colors)
+				new_chunk.generate_data(chunk_size, int(dimensions.y), noise_generator, colors)
 				new_chunk.generate_mesh()
+				
 				#Ele não espera as threads. Ele manda a chamada rodar na thread principal, mais tarde.
 				# A árvore de cenas não é thread-safe, então add_child direto de dentro de uma thread é arriscado. 
 				add_child.call_deferred(new_chunk) #agenda a entrada do chunk na árvore, na thread principal.
+				mutex.lock()
+				done_chunks += 1
+				total_vertices += new_chunk.vertices.size()
+				var finished = done_chunks == total_chunks
+				mutex.unlock()
+				if finished: 
+					var secs = (Time.get_ticks_usec() - start_usec)/1000000.0
+					print("Geração: ", secs,"s, vértices: ", total_vertices)
+					world_ready.emit.call_deferred()
+				
 func _exit_tree() -> void: #quando que acontece o exit tree nesse njode??
 	stop_requested = true
 	for thread in loading_threads:

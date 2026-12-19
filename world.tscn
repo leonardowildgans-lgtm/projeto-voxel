@@ -15,4 +15,4 @@ transform = Transform3D(0.9766723, 0.12982875, -0.17104314, 0, 0.79653007, 0.604
 
 [node name="ChunkManager" parent="." unique_id=2088985450 instance=ExtResource("3_tlwt5")]
 colors = Array[Color]([Color(0.6504595, 0.46576095, 0.61237335, 1), Color(0.49714315, 0.76531315, 0.6243827, 1), Color(0.2627451, 0.68235296, 0.56078434, 1)])
-dimensions = Vector3(256, 128, 256)
+dimensions = Vector3(128, 64, 128)

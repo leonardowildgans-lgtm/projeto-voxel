@@ -1,6 +1,8 @@
 class_name Chunk extends StaticBody3D
 
 @export var mat: Material
+var voxel_size : float = 0.2
+
 #voxels é o dado: quais células existem e o que são. É uma tabela "posição → cor".
 #O mesh é o desenho (e a colisão), derivado desse dado.
 #Hoje os dois estão em Chunk.gd (generate_data e generate_mesh). O ChunkManager só cria chunks e organiza as threads.
@@ -13,6 +15,7 @@ var chunk_size : int = 0 #área 2D em X e Z
 var chunk_height: int = 0 #Altura em Y
 var max_filled_y: int = 0
 
+var voxel_origin: Vector3i
 var voxels: PackedByteArray = PackedByteArray()
 var voxel_palette: Array[Color] = []
 #array onde os outros arrays vão ser armazenados,conectados para fazer o bloco no commit
@@ -84,25 +87,25 @@ func generate_data(size: int, height: int, noise: Noise, color_array: Array[Colo
 	voxel_palette = color_array.duplicate()
 	voxels.resize(chunk_size*chunk_size*chunk_height)
 	voxels.fill(0)
-	for x in range(size):
-		for z in range(size):
-			var global_pos = Vector2(x + position.x, z + position.z) #converte a posição local do voxel (0 a 31) em posição do mundo, somando a posição do chunk. Assim o ruído é contínuo entre chunks. Sem isso cada chunk repetiria o mesmo relevo.
-			var rand = ((noise.get_noise_2d(global_pos.x,global_pos.y) + #A conta do rand soma 3 camadas de ruído (oitavas), O que isso quer dizer mesmo?
-			 0.5 * noise.get_noise_2d(global_pos.x*2, global_pos.y*2) +#cada uma com o dobro da frequência e metade da força, e normaliza para 0 a 1.
-			 0.25*noise.get_noise_2d(global_pos.x*4,global_pos.y*4))/1.75 + 1)/2
-			 #detalhe, o global_pos.y é o z, o .y é a segunda posição do parenteses e não coordenada do chunk
+	for local_x in range(size):
+		for local_z in range(size):
 			
-			var rand_p = pow(rand, 2.1) #achata os vales e afina os picos.
-			
-			var column_height = clampi(int(chunk_height * rand_p),0,chunk_height) #provavelmente tem um erro perto dessa linha, os chuncks estão bem estranhos, dá para ver eles claramente completamente quadrados com seam entre eles
+			var column_height = terrain_height(noise, local_x + voxel_origin.x, local_z + voxel_origin.z, chunk_height)
 			
 			max_filled_y = max(max_filled_y, column_height)
 			
 			for y in range(column_height):
 				
-				voxels[get_voxel_index(x,y,z)] = y % color_array.size() + 1 
+				voxels[get_voxel_index(local_x,y,local_z)] = y % color_array.size() + 1 
 			
 #lê voxels e preenche os arrays vertices, normals e colors.
+static func terrain_height(noise: Noise, wx: float, wz: float, max_height: int) -> int:
+	var rand = ((noise.get_noise_2d(wx,wz) + #A conta do rand soma 3 camadas de ruído (oitavas)
+	 0.5 * noise.get_noise_2d(wx*2, wz*2) +#soma de ondas :D muito legla
+	 0.25*noise.get_noise_2d(wx*4,wz*4))/1.75 + 1)/2
+	var rand_p = pow(rand, 2.1) #achata os vales e afina os picos.
+	return clampi(int(max_height*rand_p), 0, max_height)
+	
 func generate_mesh() -> void:
 	vertices.clear()
 	normals.clear()
@@ -130,16 +133,15 @@ func generate_mesh() -> void:
 					add_face(Face.BOTTOM, voxel_pos,color)
 	#commit_mesh(), ficava aqui antes do thread, mas agora vai para o ready
 
-func has_neighbour(face: Face, position: Vector3) -> bool:
-	
-	var neighbour_position = position + face_normals[face]
+func has_neighbour(face: Face, position_voxel: Vector3) -> bool:
+	var neighbour_position = position_voxel + face_normals[face]
 	return get_voxel(int(neighbour_position.x),int(neighbour_position.y),int(neighbour_position.z)) != 0
 	
 func add_face(face: Face, position_face: Vector3, color: Color) -> void:
 	var indices = face_indices[face]
 	for triangle in indices:
 		for index in triangle:
-			vertices.append(cube_vertices[index] + position_face)
+			vertices.append((cube_vertices[index] + position_face) * voxel_size)
 			normals.append(face_normals[face])
 			colors.append(color)
 
